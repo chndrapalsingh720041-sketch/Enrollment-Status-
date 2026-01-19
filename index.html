@@ -1,165 +1,44 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <title>My Custom Aadhaar Checker</title>
-    <style>
-        body { font-family: sans-serif; padding: 20px; background: #f0f2f5; text-align: center; }
-        .box { background: white; padding: 20px; border-radius: 10px; box-shadow: 0 4px 10px rgba(0,0,0,0.1); max-width: 500px; margin: auto; }
-        textarea { width: 90%; height: 150px; margin: 10px 0; border-radius: 5px; border: 1px solid #ccc; padding: 10px; }
-        button { background: #007bff; color: white; border: none; padding: 10px 20px; border-radius: 5px; cursor: pointer; font-size: 16px; }
-        #results { margin-top: 20px; text-align: left; background: #fff; padding: 10px; border-radius: 5px; }
-        .success { color: green; font-weight: bold; }
-    </style>
-</head>
-<body>
-    <div class="box">
-        <h2>Aadhaar Bulk Checker</h2>
-        <textarea id="eidInput" placeholder="Ek line mein ek EID daalein..."></textarea><br>
-        <button onclick="startBulkCheck()">Check Status</button>
-        <div id="results"></div>
-    </div>
+<script>
+    // 1. IS URL KO NAYE WALE SE BADALTE RAHEIN (Network Tab se nikal kar)
+    const wsUrl = "wss://aadharmitra.uidai.gov.in/ws/v/0f7ac9ac-6bab-403a-894d-1b2aeca05a3213950645";
 
-    <script>
-        // Aapka dhunda hua API URL
-        const wsUrl = "wss://aadharmitra.uidai.gov.in/ws/v/0f7ac9ac-6bab-403a-894d-1b2aeca05a3213950645";
+    function startBulkCheck() {
+        const input = document.getElementById('eidInput').value;
+        const resultsDiv = document.getElementById('results');
+        const lines = input.split('\n');
+        
+        resultsDiv.innerHTML = "<b>Processing...</b><br>";
 
-        function startBulkCheck() {
-            const lines = document.getElementById('eidInput').value.split('\n');
-            const resultsDiv = document.getElementById('results');
-            resultsDiv.innerHTML = "Processing...";
+        lines.forEach(eid => {
+            if(eid.trim() === "") return;
+            const cleanEid = eid.replace(/\s|\//g, "").trim();
+            
+            // 28-digit check
+            if(cleanEid.length !== 28) {
+                resultsDiv.innerHTML += `<p style="color:orange">EID: ${cleanEid} - Invalid Length (${cleanEid.length} digits)</p>`;
+                return;
+            }
 
-            lines.forEach(eid => {
-                if(eid.trim() === "") return;
-                const cleanEid = eid.replace(/\s|\//g, "");
-                
+            try {
                 const socket = new WebSocket(wsUrl);
+
                 socket.onopen = () => {
-                    // Ye message format UIDAI server ke liye hai
+                    // UIDAI format check
                     socket.send(JSON.stringify({ "enrollmentId": cleanEid, "type": "status" }));
                 };
 
                 socket.onmessage = (event) => {
                     const data = JSON.parse(event.data);
-                    resultsDiv.innerHTML += `<p>EID: ${cleanEid} - <span class="success">${data.message || "No Data"}</span></p>`;
+                    resultsDiv.innerHTML += `<p>EID: ${cleanEid} - <span class="success">${data.message || "No Response"}</span></p>`;
                     socket.close();
                 };
-                
-                socket.onerror = () => {
-                    resultsDiv.innerHTML += `<p style="color:red">EID: ${cleanEid} - Connection Failed</p>`;
+
+                socket.onerror = (err) => {
+                    resultsDiv.innerHTML += `<p style="color:red">EID: ${cleanEid} - Connection Failed (URL Expired?)</p>`;
                 };
-            });
-        }
-    </script>
-</body>
-</html>
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <title>My Custom Aadhaar Checker</title>
-    <style>
-        body { font-family: sans-serif; padding: 20px; background: #f0f2f5; text-align: center; }
-        .box { background: white; padding: 20px; border-radius: 10px; box-shadow: 0 4px 10px rgba(0,0,0,0.1); max-width: 500px; margin: auto; }
-        textarea { width: 90%; height: 150px; margin: 10px 0; border-radius: 5px; border: 1px solid #ccc; padding: 10px; }
-        button { background: #007bff; color: white; border: none; padding: 10px 20px; border-radius: 5px; cursor: pointer; font-size: 16px; }
-        #results { margin-top: 20px; text-align: left; background: #fff; padding: 10px; border-radius: 5px; }
-        .success { color: green; font-weight: bold; }
-    </style>
-</head>
-<body>
-    <div class="box">
-        <h2>Aadhaar Bulk Checker</h2>
-        <textarea id="eidInput" placeholder="Ek line mein ek EID daalein..."></textarea><br>
-        <button onclick="startBulkCheck()">Check Status</button>
-        <div id="results"></div>
-    </div>
-
-    <script>
-        // Aapka dhunda hua API URL
-        const wsUrl = "wss://aadharmitra.uidai.gov.in/ws/v/0f7ac9ac-6bab-403a-894d-1b2aeca05a3213950645";
-
-        function startBulkCheck() {
-            const lines = document.getElementById('eidInput').value.split('\n');
-            const resultsDiv = document.getElementById('results');
-            resultsDiv.innerHTML = "Processing...";
-
-            lines.forEach(eid => {
-                if(eid.trim() === "") return;
-                const cleanEid = eid.replace(/\s|\//g, "");
-                
-                const socket = new WebSocket(wsUrl);
-                socket.onopen = () => {
-                    // Ye message format UIDAI server ke liye hai
-                    socket.send(JSON.stringify({ "enrollmentId": cleanEid, "type": "status" }));
-                };
-
-                socket.onmessage = (event) => {
-                    const data = JSON.parse(event.data);
-                    resultsDiv.innerHTML += `<p>EID: ${cleanEid} - <span class="success">${data.message || "No Data"}</span></p>`;
-                    socket.close();
-                };
-                
-                socket.onerror = () => {
-                    resultsDiv.innerHTML += `<p style="color:red">EID: ${cleanEid} - Connection Failed</p>`;
-                };
-            });
-        }
-    </script>
-</body>
-</html>
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <title>My Custom Aadhaar Checker</title>
-    <style>
-        body { font-family: sans-serif; padding: 20px; background: #f0f2f5; text-align: center; }
-        .box { background: white; padding: 20px; border-radius: 10px; box-shadow: 0 4px 10px rgba(0,0,0,0.1); max-width: 500px; margin: auto; }
-        textarea { width: 90%; height: 150px; margin: 10px 0; border-radius: 5px; border: 1px solid #ccc; padding: 10px; }
-        button { background: #007bff; color: white; border: none; padding: 10px 20px; border-radius: 5px; cursor: pointer; font-size: 16px; }
-        #results { margin-top: 20px; text-align: left; background: #fff; padding: 10px; border-radius: 5px; }
-        .success { color: green; font-weight: bold; }
-    </style>
-</head>
-<body>
-    <div class="box">
-        <h2>Aadhaar Bulk Checker</h2>
-        <textarea id="eidInput" placeholder="Ek line mein ek EID daalein..."></textarea><br>
-        <button onclick="startBulkCheck()">Check Status</button>
-        <div id="results"></div>
-    </div>
-
-    <script>
-        // Aapka dhunda hua API URL
-        const wsUrl = "wss://aadharmitra.uidai.gov.in/ws/v/0f7ac9ac-6bab-403a-894d-1b2aeca05a3213950645";
-
-        function startBulkCheck() {
-            const lines = document.getElementById('eidInput').value.split('\n');
-            const resultsDiv = document.getElementById('results');
-            resultsDiv.innerHTML = "Processing...";
-
-            lines.forEach(eid => {
-                if(eid.trim() === "") return;
-                const cleanEid = eid.replace(/\s|\//g, "");
-                
-                const socket = new WebSocket(wsUrl);
-                socket.onopen = () => {
-                    // Ye message format UIDAI server ke liye hai
-                    socket.send(JSON.stringify({ "enrollmentId": cleanEid, "type": "status" }));
-                };
-
-                socket.onmessage = (event) => {
-                    const data = JSON.parse(event.data);
-                    resultsDiv.innerHTML += `<p>EID: ${cleanEid} - <span class="success">${data.message || "No Data"}</span></p>`;
-                    socket.close();
-                };
-                
-                socket.onerror = () => {
-                    resultsDiv.innerHTML += `<p style="color:red">EID: ${cleanEid} - Connection Failed</p>`;
-                };
-            });
-        }
-    </script>
-</body>
-</html>
+            } catch (e) {
+                resultsDiv.innerHTML += `<p style="color:red">Error: Browser blocked the connection</p>`;
+            }
+        });
+    }
+</script>
